@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>VR View</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #ffd43b; font-family: system-ui, sans-serif; }
+  .bar { position: fixed; top: 10px; right: 10px; z-index: 99; display: flex; gap: 6px; flex-wrap: wrap; }
+  button, label { border: 2px solid #ffd43b; border-radius: 999px; background: #0c0e14; color: #ffd43b; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button.on { background: #b81d24; color: #fff; }
+  input { display: none; }
+  .stage { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr; }
+  body.vr .stage { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .eye { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  body:not(.vr) .eye.r { display: none; }
+  .bg { position: absolute; inset: 0; }
+  .space { background: radial-gradient(circle at 30% 25%, #2b1754, #050712 70%); }
+  .himalaya { background: linear-gradient(180deg, #16324f 0%, #5b8fb9 55%, #eef6ff 100%); }
+  .tv {
+    position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%);
+    width: 82%; height: 54%; border: 2px solid #ffd43b; border-radius: 14px;
+    background: #090b10; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  video { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .msg { padding: 12px; text-align: center; font-size: 13px; color: #fff; }
+  .vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 42px #000; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <button id="sceneBtn" type="button">SCENE: SPACE</button>
+    <button id="vrBtn" type="button">VR: OFF</button>
+    <button id="lockBtn" type="button">LOCK: OFF</button>
+    <label for="vidInput">+ VIDEO</label>
+    <input id="vidInput" type="file" accept="video/*" />
+  </div>
+
+  <div class="stage">
+    <div class="eye l">
+      <div class="bg space"></div>
+      <div class="tv"><video id="vidL" playsinline muted loop></video><div class="msg">Local MP4 add karo</div></div>
+      <div class="vignette"></div>
+    </div>
+    <div class="eye r">
+      <div class="bg space"></div>
+      <div class="tv"><video id="vidR" playsinline muted loop></video><div class="msg">Local MP4 add karo</div></div>
+      <div class="vignette"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  let isSpace = true, vrOn = false, lockOn = false, wakeLock = null;
+  const sceneBtn = document.getElementById("sceneBtn");
+  const vrBtn = document.getElementById("vrBtn");
+  const lockBtn = document.getElementById("lockBtn");
+  const vidInput = document.getElementById("vidInput");
+  const vidL = document.getElementById("vidL");
+  const vidR = document.getElementById("vidR");
+  const bgs = [...document.querySelectorAll(".bg")];
+  const msgs = [...document.querySelectorAll(".msg")];
+
+  sceneBtn.onclick = () => {
+    isSpace = !isSpace;
+    sceneBtn.textContent = isSpace ? "SCENE: SPACE" : "SCENE: HIMALAYA";
+    bgs.forEach(b => { b.classList.toggle("space", isSpace); b.classList.toggle("himalaya", !isSpace); });
+  };
+
+  vrBtn.onclick = async () => {
+    vrOn = !vrOn;
+    document.body.classList.toggle("vr", vrOn);
+    vrBtn.textContent = vrOn ? "VR: ON" : "VR: OFF";
+    vrBtn.classList.toggle("on", vrOn);
+    try {
+      if (vrOn && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if (!vrOn && document.fullscreenElement) await document.exitFullscreen();
+    } catch (_) {}
+  };
+
+  lockBtn.onclick = async () => {
+    lockOn = !lockOn;
+    lockBtn.textContent = lockOn ? "LOCK: ON" : "LOCK: OFF";
+    lockBtn.classList.toggle("on", lockOn);
+    try {
+      if (lockOn) {
+        if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+        if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+      } else {
+        if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+      }
+    } catch (_) {}
+  };
+
+  vidInput.onchange = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    vidL.src = url; vidR.src = url;
+    vidL.style.display = "block"; vidR.style.display = "block";
+    msgs.forEach(m => m.style.display = "none");
+    vidL.play().catch(() => {});
+    vidR.play().catch(() => {});
+  };
+})();
+</script>
+</body>
+</html>
